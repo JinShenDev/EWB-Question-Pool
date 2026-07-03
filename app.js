@@ -10,10 +10,11 @@ const state = {
   factories: [],
   activeFactoryId: "",
   comparisonFactoryIds: new Set(),
-  activeCareSide: "",
+  activeMapChip: "",
+  mapSelectionKey: "",
 };
 
-const MAX_LIKED_QUESTIONS = 5;
+const MAX_SELECTED_QUESTIONS = 5;
 const FACTORY_STORAGE_KEY = "ewb-question-pool-v3-factories";
 const levelOrder = ["L4", "L3", "L2", "L1"];
 const foundationOrder = ["F-HS", "F-GR", "F-PAY"];
@@ -37,145 +38,39 @@ const palette = {
   L4: { bg: "#FBEAF0", fg: "#993556" },
 };
 
-const careSides = [
-  {
-    key: "safety", color: "#0F6E56", bg: "#E1F5EE", icon: "🦺", name: "身体健康与安全",
-    tier: "基柱 Foundation — 保健因素底线", badgeEwb: 4, badgeNew: 1,
-    preview: [
-      { text: "工作场所影响我的身体健康吗", type: "ewb" },
-      { text: "主管每天都跟我聊安全问题吗", type: "ewb" },
-      { text: "哪些方面影响了我的身体", type: "custom" },
-    ],
-    items: [
-      { qid: "Q7", text: "我很少生病", tag: "EWB7", dot: "#888780" },
-      { qid: "Q8", text: "我的工作场所不利于我的身体健康（反向计分）", tag: "EWB7", dot: "#888780" },
-      { qid: "Q9", text: "我所在厂区提供方便获取的心理健康资源", tag: "EWB7", dot: "#888780" },
-      { qid: "Q11", text: "我每天都能听到主管谈论安全问题", tag: "EWB7", dot: "#888780" },
-      { qid: "Q8-追问", text: "您认为工作场所对身体健康的不利影响体现在哪些方面（多选）", tag: "新增", dot: "#378ADD" },
-    ],
-    why: "这是底线，不是加分项。如果员工每天都要担心身体健康或安全，更高层面的敬业度就无从谈起。",
-  },
-  {
-    key: "clarity", color: "#854F0B", bg: "#FAEEDA", icon: "🧭", name: "我知道做什么吗",
-    tier: "L1 基础需求 — EWB7 已有覆盖", badgeEwb: 2, badgeNew: 0,
-    preview: [
-      { text: "我了解主管对我的期望吗", type: "ewb" },
-      { text: "工作压力在我能承受的范围内吗", type: "ewb" },
-    ],
-    items: [
-      { qid: "Q15", text: "我了解主管对我的期望", tag: "EWB7", dot: "#888780" },
-      { qid: "Q6", text: "我的工作压力处于可接受范围", tag: "EWB7", dot: "#888780" },
-    ],
-    why: "员工上线第一件事：今天做什么、做到什么标准、压力是否可以承受。这两题确认最基本的层面是否到位。",
-  },
-  {
-    key: "skill", color: "#185FA5", bg: "#E6F1FB", icon: "🎯", name: "放对位置了吗",
-    tier: "L1 基础需求 — EWB7 盲区，本次新增", badgeEwb: 0, badgeNew: 3,
-    preview: [
-      { text: "工厂安排的工作符合我的能力吗", type: "custom" },
-      { text: "我能发挥自己的强项吗", type: "custom" },
-      { text: "调岗时给我时间慢慢适应了吗", type: "custom" },
-    ],
-    items: [
-      { qid: "L1-C-1", text: "工厂安排给我的工作符合我的技能和能力", tag: "新增", dot: "#378ADD" },
-      { qid: "L1-C-2", text: "在我目前的工作中，我能够发挥自己的强项", tag: "新增", dot: "#378ADD" },
-      { qid: "L1-C-3", text: "如果被调到不熟悉的工序，工厂会给我时间慢慢适应", tag: "新增", dot: "#378ADD" },
-    ],
-    why: "EWB7 知道“主管有没有说清楚期望”，但不知道“这个人有没有被放对位置”。换线频繁的产线上，这是影响日常体验的核心变量。",
-  },
-  {
-    key: "support", color: "#993C1D", bg: "#FAECE7", icon: "🤝", name: "有人在我身边吗",
-    tier: "L2 被赋能与支持 — EWB7 已有覆盖", badgeEwb: 3, badgeNew: 0,
-    preview: [
-      { text: "遇到难题主管会帮我解决吗", type: "ewb" },
-      { text: "管理层常常出现在车间里吗", type: "ewb" },
-      { text: "我收到过帮我改进的反馈吗", type: "ewb" },
-    ],
-    items: [
-      { qid: "Q4", text: "当我在工作上遇到挑战时，主管会帮助我解决", tag: "EWB7", dot: "#888780" },
-      { qid: "Q5", text: "我经常在生产车间看到不同的管理层成员", tag: "EWB7", dot: "#888780" },
-      { qid: "Q13", text: "在过去的四周里，我收到了帮助我改进工作的建议", tag: "EWB7", dot: "#888780" },
-    ],
-    why: "员工有没有人可以求助，管理层有没有真正出现在现场——这是赋能感最直接的来源。",
-  },
-  {
-    key: "supervisor", color: "#534AB7", bg: "#EEEDFE", icon: "👁", name: "主管真的了解我吗",
-    tier: "L2 被赋能与支持 — EWB7 盲区，本次新增", badgeEwb: 0, badgeNew: 5,
-    preview: [
-      { text: "主管知道我擅长什么、不擅长什么吗", type: "custom" },
-      { text: "他教我新东西时我能听懂用得上吗", type: "custom" },
-      { text: "做好了主管会认可我吗", type: "custom" },
-    ],
-    items: [
-      { qid: "L2-B-1", text: "在工作中，主管知道我擅长什么、不擅长什么", tag: "新增", dot: "#7F77DD" },
-      { qid: "L2-B-2", text: "主管教我新东西的时候，我通常听得懂、用得上", tag: "新增", dot: "#7F77DD" },
-      { qid: "L2-B-3", text: "当工作上有变化，主管通常会提前告诉我，让我有时间做准备", tag: "新增", dot: "#7F77DD" },
-      { qid: "L2-C-1", text: "当我工作做得好时，主管会注意到并给予认可", tag: "新增", dot: "#7F77DD" },
-      { qid: "L2-C-2", text: "我付出的努力在这个工厂能够得到认可", tag: "新增", dot: "#7F77DD" },
-    ],
-    why: "EWB7 能知道“主管有没有帮到我”，但看不到“主管是否以我为个体在互动”。这 5 题补的是这层颗粒度——从工具性支持到真实的人际关注。",
-  },
-  {
-    key: "collab", color: "#D85A30", bg: "#FAECE7", icon: "⚙️", name: "跨部门会卡住我吗",
-    tier: "L2 被赋能与支持 — EWB7 盲区，本次新增", badgeEwb: 0, badgeNew: 3,
-    preview: [
-      { text: "品质、设备等部门能及时响应我吗", type: "custom" },
-      { text: "处理完他们会告诉我结果吗", type: "custom" },
-      { text: "卡住时我知道该找谁吗", type: "custom" },
-    ],
-    items: [
-      { qid: "L2-A-1", text: "当我需要其他部门的支持时，他们通常能够及时响应", tag: "新增", dot: "#D85A30" },
-      { qid: "L2-A-2", text: "当我的工作需要跨部门协作时，我能及时了解处理进度和结果", tag: "新增", dot: "#D85A30" },
-      { qid: "L2-A-3", text: "当跨部门问题无法解决时，我知道应该向谁反映", tag: "新增", dot: "#D85A30" },
-    ],
-    why: "产线上等一个小时等不来支持——那种失控感是蓝领员工的高频日常痛点，EWB7 完全测不到。这 3 题把支持部门的响应体验纳入测量视野。",
-  },
-  {
-    key: "belong", color: "#D4537E", bg: "#FBEAF0", icon: "💬", name: "我在这里有位置吗",
-    tier: "L3 归属与尊重 — EWB7 已有覆盖", badgeEwb: 4, badgeNew: 0,
-    preview: [
-      { text: "我受到公平和尊重的对待吗", type: "ewb" },
-      { text: "我的意见和建议会被重视吗", type: "ewb" },
-      { text: "我有关系好的工友吗", type: "ewb" },
-    ],
-    items: [
-      { qid: "Q10", text: "我有关系很好的工友", tag: "EWB7", dot: "#888780" },
-      { qid: "Q12", text: "我可以无所顾虑地向工厂提出改进建议", tag: "EWB7", dot: "#888780" },
-      { qid: "Q14", text: "工作时，我能够感受到公平和尊重", tag: "EWB7", dot: "#888780" },
-      { qid: "Q20", text: "我觉得我的意见和建议会被重视", tag: "EWB7", dot: "#888780" },
-    ],
-    why: "员工不只是一个产量数字。他们是否感觉自己被看见、被听见、被公平对待——这是归属感的核心。",
-  },
-  {
-    key: "team", color: "#1D9E75", bg: "#E1F5EE", icon: "🫂", name: "同事不让我一个人扛",
-    tier: "L3 归属与尊重 — EWB7 盲区，本次新增", badgeEwb: 0, badgeNew: 2,
-    preview: [
-      { text: "遇到困难同事会来关心或帮忙吗", type: "custom" },
-      { text: "出了问题大家一起想办法还是互相推责", type: "custom" },
-    ],
-    items: [
-      { qid: "L3-T-1", text: "当我在工作上遇到困难时，同事通常会来关心或帮忙", tag: "新增", dot: "#1D9E75" },
-      { qid: "L3-T-3", text: "在这里，出了问题大家会一起想办法，而不是互相推责", tag: "新增", dot: "#1D9E75" },
-    ],
-    why: "有工友不等于遇到麻烦有人帮。这两题测的是产线上那种真实存在的、日常的互助氛围——EWB7 的 Q10 测关系，这里测行为。",
-  },
-  {
-    key: "value", color: "#3C3489", bg: "#EEEDFE", icon: "✨", name: "这份工作有意义吗",
-    tier: "L4 成长与未来感 — EWB7 部分已测，本次新增 2 题", badgeEwb: 2, badgeNew: 2,
-    preview: [
-      { text: "工厂这一年在变好吗", type: "ewb" },
-      { text: "我做的事是有价值的吗", type: "custom" },
-      { text: "我愿意把这里推荐给朋友吗", type: "custom" },
-    ],
-    items: [
-      { qid: "Q2", text: "我看到我的工厂在过去一年里变得更好了", tag: "EWB7", dot: "#888780" },
-      { qid: "Q3", text: "过去一年中我学到的技能有助于我未来有更好的工作", tag: "EWB7", dot: "#888780" },
-      { qid: "L4-V-2", text: "我觉得自己在这里做的事是有价值的", tag: "新增", dot: "#7F77DD" },
-      { qid: "L4-V-3", text: "如果身边有朋友在找工作，我愿意推荐他们来这里", tag: "新增", dot: "#7F77DD" },
-    ],
-    why: "即使是重复的工序，员工也可以感觉到自己的存在有价值。这是敬业度最深的层面——也是最难假装的一个。",
-  },
+const measurementQuestions = [
+  { qid: "Q2", intent: "工厂持续改进感知", level: "L4" },
+  { qid: "Q3", intent: "技能成长价值认同", level: "L4" },
+  { qid: "Q10", intent: "工作中有好工友", level: "L3" },
+  { qid: "Q12", intent: "可以提出改进建议", level: "L3" },
+  { qid: "Q14", intent: "感受到公平与尊重", level: "L3" },
+  { qid: "Q20", intent: "意见建议被重视", level: "L3" },
+  { qid: "Q4", intent: "主管协助解决难题", level: "L2" },
+  { qid: "Q5", intent: "管理层现场可见度", level: "L2" },
+  { qid: "Q13", intent: "及时收到改进反馈", level: "L2" },
+  { qid: "Q6", intent: "工作压力可接受", level: "L1" },
+  { qid: "Q15", intent: "清楚主管的期望", level: "L1" },
+  { qid: "Q7", intent: "员工很少生病", level: "F-HS", direction: "健康与安全" },
+  { qid: "Q8", intent: "工作场所不损健康", level: "F-HS", direction: "健康与安全" },
+  { qid: "Q9", intent: "心理健康资源可及", level: "F-HS", direction: "健康与安全" },
+  { qid: "Q11", intent: "主管每日谈安全", level: "F-HS", direction: "健康与安全" },
+  { qid: "Q16", intent: "性骚扰事件感知", level: "F-GR", direction: "公平与申诉" },
+  { qid: "Q17", intent: "知道如何申诉", level: "F-GR", direction: "公平与申诉" },
+  { qid: "Q18", intent: "申诉流程公平可信", level: "F-GR", direction: "公平与申诉" },
+  { qid: "Q19", intent: "申诉身份受保密", level: "F-GR", direction: "公平与申诉" },
+  { qid: "Q21", intent: "基本需求无需加班", level: "F-PAY", direction: "薪酬水平" },
+  { qid: "Q22", intent: "薪酬具竞争力", level: "F-PAY", direction: "薪酬水平" },
+  { qid: "Q23", intent: "了解薪酬计算方式", level: "F-PAY", direction: "薪酬水平" },
+  { qid: "Q1", intent: "了解EWB上次结果", level: "OTHER" },
 ];
+
+const measurementLevelMeta = {
+  L4: { name: "Level 4  成长与发展", desc: "我能在这里成长吗？学习机会、技能积累、个人价值实现", bg: "#FBEAF0", fg: "#993556", chip: "#D4537E" },
+  L3: { name: "Level 3  归属与尊重", desc: "我在这里有归属感吗？意见被倾听、公平对待、团队连结", bg: "#FAEEDA", fg: "#854F0B", chip: "#C97A2A" },
+  L2: { name: "Level 2  被赋能与支持", desc: "我能（被赋能）做出贡献吗？主管支持、认可反馈、协作顺畅", bg: "#E6F1FB", fg: "#185FA5", chip: "#2B7CD3" },
+  L1: { name: "Level 1  基础需求", desc: "我知道做什么吗？我有资源吗？期望清晰、工作条件保障", bg: "#E1F5EE", fg: "#0F6E56", chip: "#1D9E75" },
+  F: { name: "基柱 Foundation", desc: "保健因素底线——缺失时员工产生不满，满足时员工“没有不满意”，但不会因此产生敬业度", bg: "#F0EFED", fg: "#44423C", chip: "#6B6860" },
+};
 
 const els = {
   statQuestionCount: document.querySelector("#statQuestionCount"),
@@ -188,12 +83,11 @@ const els = {
   activeSummary: document.querySelector("#activeSummary"),
   cardsView: document.querySelector("#cardsView"),
   pyramidView: document.querySelector("#pyramidView"),
-  foundationBand: document.querySelector("#foundationBand"),
-  pyramidLevels: document.querySelector("#pyramidLevels"),
   questionTray: document.querySelector("#questionTray"),
   factorySelector: document.querySelector("#factorySelector"),
   coverageNarrative: document.querySelector("#coverageNarrative"),
-  careMap: document.querySelector("#careMap"),
+  measurementMap: document.querySelector("#measurementMap"),
+  matchNarrative: document.querySelector("#matchNarrative"),
   clearSelection: document.querySelector("#clearSelection"),
   dialog: document.querySelector("#questionDialog"),
   dialogContent: document.querySelector("#dialogContent"),
@@ -378,15 +272,13 @@ function renderQuestionCard(question) {
   const status = question["设计状态"] || "待定";
   const candidate = status === "候选" ? " is-candidate" : "";
   const liked = state.likedIds.has(question["题目编号"]);
-  const likeLimitReached = state.likedIds.size >= MAX_LIKED_QUESTIONS && !liked;
   const likeClass = liked ? " is-liked" : "";
-  const disabled = likeLimitReached ? " disabled" : "";
-  const title = liked ? "取消喜欢" : likeLimitReached ? "最多只能点亮 5 道题" : "点亮喜欢";
+  const title = liked ? "取消喜欢" : "点亮喜欢";
   return `
     <article class="question-card${candidate}">
       <div class="card-top">
         <span class="badge ${level.toLowerCase()}">${escapeHtml(question["题目编号"])}</span>
-        <button class="heart-button${likeClass}" type="button" data-toggle-like="${escapeAttr(question["题目编号"])}" aria-pressed="${liked}" title="${escapeAttr(title)}"${disabled}>
+        <button class="heart-button${likeClass}" type="button" data-toggle-like="${escapeAttr(question["题目编号"])}" aria-pressed="${liked}" title="${escapeAttr(title)}">
           <span aria-hidden="true">❤️</span>
         </button>
       </div>
@@ -408,7 +300,7 @@ function toggleLike(id) {
   if (state.likedIds.has(id)) {
     state.likedIds.delete(id);
     state.selectedIds.delete(id);
-  } else if (state.likedIds.size < MAX_LIKED_QUESTIONS) {
+  } else {
     state.likedIds.add(id);
   }
   renderCards();
@@ -567,91 +459,10 @@ window.__openQuestion = (id) => {
 };
 
 function renderPyramid() {
-  renderFoundation();
-  renderPyramidLevels();
   renderQuestionTray();
   renderFactorySelector();
   renderNarrative();
-  renderCareMap();
-}
-
-function renderFoundation() {
-  const foundation = state.data.ewb7["金字塔模型"]["基柱 Foundation"];
-  const foundationRows = foundationOrder.map((level) => state.data.pyramidLevels.find((item) => item["层级代码"] === level)).filter(Boolean);
-  els.foundationBand.innerHTML = `
-    <h3>
-      <span>基柱 Foundation</span>
-      <small>${foundation["包含题号"].length} 道 EWB7 原题</small>
-    </h3>
-    <p>${escapeHtml(foundation["定位"])}</p>
-    <div class="foundation-grid">
-      ${foundationRows
-        .map((row) => {
-          const level = row["层级代码"];
-          const selected = getSelectedQuestions().filter((item) => item["层级"] === level);
-          const ewbTags = getEwbMeasuredTags(level);
-          const customDirections = getLevelDirections(level);
-          return `
-            <section class="foundation-item" data-drop-level="${escapeAttr(level)}">
-              <div>
-                <strong>${escapeHtml(level)}</strong>
-                <span>${escapeHtml(row["层级名称"])}</span>
-              </div>
-              <p>${escapeHtml(row["层级定义"])}</p>
-              <small>EWB7 已测</small>
-              <div class="mini-tags">${ewbTags.map((item) => `<span class="mini-tag">${escapeHtml(item)}</span>`).join("")}</div>
-              <small>定制题补充</small>
-              <div class="mini-tags">${customDirections.map((item) => `<span class="mini-tag">${escapeHtml(item)}</span>`).join("") || `<span class="mini-tag">暂无</span>`}</div>
-              <div class="drop-zone foundation-drop" data-zone-level="${escapeAttr(level)}">
-                ${selected.map(renderSelectedPill).join("")}
-              </div>
-            </section>
-          `;
-        })
-        .join("")}
-    </div>
-  `;
-  attachDropHandlers(els.foundationBand);
-  attachRemoveHandlers(els.foundationBand);
-}
-
-function renderPyramidLevels() {
-  const model = state.data.ewb7["金字塔模型"];
-  els.pyramidLevels.innerHTML = levelOrder
-    .map((level) => {
-      const customLevel = state.data.pyramidLevels.find((item) => item["层级代码"] === level);
-      const modelLevel = model[`Level ${level.slice(1)}`];
-      const selected = getSelectedQuestions().filter((item) => item["层级"] === level);
-      const color = palette[level];
-      return `
-        <section class="pyramid-level" data-drop-level="${level}" style="background:${color.bg}">
-          <div class="level-name">
-            <strong style="color:${color.fg}">${level}</strong>
-            <span>${escapeHtml(customLevel?.["层级名称"] || levelNames[level])}</span>
-          </div>
-          <div class="coverage-list">
-            <p class="level-def">${escapeHtml(customLevel?.["层级定义"] || modelLevel?.["定义"] || "")}</p>
-            <div>
-              <small>EWB7 已测</small>
-              <div class="mini-tags">${getEwbMeasuredTags(level).map((item) => `<span class="mini-tag">${escapeHtml(item)}</span>`).join("")}</div>
-            </div>
-            <div>
-              <small>定制题补充</small>
-              <div class="mini-tags">${getLevelDirections(level)
-                .map((item) => `<span class="mini-tag">${escapeHtml(item)}</span>`)
-                .join("")}</div>
-            </div>
-          </div>
-          <div class="drop-zone" data-zone-level="${level}">
-            ${selected.map(renderSelectedPill).join("")}
-          </div>
-        </section>
-      `;
-    })
-    .join("");
-
-  attachDropHandlers(els.pyramidLevels);
-  attachRemoveHandlers(els.pyramidLevels);
+  renderMeasurementMap();
 }
 
 function attachDropHandlers(root) {
@@ -668,29 +479,11 @@ function attachDropHandlers(root) {
       const question = getQuestion(id);
       const targetLevel = zone.dataset.dropLevel || zone.dataset.zoneLevel;
       if (question?.["层级"] === targetLevel) {
-        state.selectedIds.add(id);
+        trySelectQuestion(id);
         renderPyramid();
       }
     });
   });
-}
-
-function attachRemoveHandlers(root) {
-  root.querySelectorAll("[data-remove-selected]").forEach((button) => {
-    button.addEventListener("click", () => {
-      state.selectedIds.delete(button.dataset.removeSelected);
-      renderPyramid();
-    });
-  });
-}
-
-function renderSelectedPill(question) {
-  return `
-    <button class="selected-pill" type="button" data-remove-selected="${escapeAttr(question["题目编号"])}" title="点击移除">
-      <strong>${escapeHtml(question["题目编号"])}</strong>
-      <span>${escapeHtml(question["方向名称"])}</span>
-    </button>
-  `;
 }
 
 function renderQuestionTray() {
@@ -705,18 +498,27 @@ function renderQuestionTray() {
     return;
   }
 
-  els.questionTray.innerHTML = likedQuestions
-    .map((question) => {
-      const selected = state.selectedIds.has(question["题目编号"]) ? " is-selected" : "";
-      return `
-        <button class="tray-item${selected}" type="button" draggable="true" data-tray-id="${escapeAttr(question["题目编号"])}">
-          <strong>${escapeHtml(question["题目编号"])} · ${escapeHtml(getLevelLabel(question["层级"], question))}</strong>
-          <span>${escapeHtml(question["题目内容"])}</span>
-          <small>${escapeHtml(question["方向名称"])}</small>
-        </button>
-      `;
-    })
-    .join("");
+  const atLimit = state.selectedIds.size >= MAX_SELECTED_QUESTIONS;
+  els.questionTray.innerHTML = `
+    <div class="tray-status">
+      <span>已点亮 ${likedQuestions.length} 道</span>
+      <strong>已加入 ${state.selectedIds.size} / ${MAX_SELECTED_QUESTIONS}</strong>
+    </div>
+    ${likedQuestions
+      .map((question) => {
+        const isSelected = state.selectedIds.has(question["题目编号"]);
+        const selected = isSelected ? " is-selected" : "";
+        const blocked = atLimit && !isSelected;
+        return `
+          <button class="tray-item${selected}${blocked ? " is-blocked" : ""}" type="button" draggable="${!blocked}" data-tray-id="${escapeAttr(question["题目编号"])}"${blocked ? ` disabled title="已达到 5 道题上限"` : ""}>
+            <strong>${escapeHtml(question["题目编号"])} · ${escapeHtml(getLevelLabel(question["层级"], question))}</strong>
+            <span>${escapeHtml(question["题目内容"])}</span>
+            <small>${escapeHtml(question["方向名称"])}</small>
+          </button>
+        `;
+      })
+      .join("")}
+  `;
 
   els.questionTray.querySelectorAll(".tray-item").forEach((item) => {
     item.addEventListener("dragstart", (event) => {
@@ -725,10 +527,17 @@ function renderQuestionTray() {
     item.addEventListener("click", () => {
       const id = item.dataset.trayId;
       if (state.selectedIds.has(id)) state.selectedIds.delete(id);
-      else state.selectedIds.add(id);
+      else trySelectQuestion(id);
       renderPyramid();
     });
   });
+}
+
+function trySelectQuestion(id) {
+  if (state.selectedIds.has(id)) return true;
+  if (state.selectedIds.size >= MAX_SELECTED_QUESTIONS) return false;
+  state.selectedIds.add(id);
+  return true;
 }
 
 function renderFactorySelector() {
@@ -859,15 +668,18 @@ function renderNarrative() {
   const directionNames = new Set(selected.map((item) => item["方向名称"]));
   const focus = getFocusAssessment(selected);
 
-  const cards = [
+  const summaryCards = [
     renderNarrativeCard(
       `输入A：已选 ${selected.length} 道定制题`,
       directionNames.size
         ? `<p>覆盖 ${escapeHtml(String(directionNames.size))} 个方向：${escapeHtml(Array.from(directionNames).join("、"))}。</p>`
-        : "<p>从右侧喜欢清单选择题目后，这里会显示匹配检验。</p>",
+        : "<p>从喜欢清单中加入题目后，这里会显示选题聚焦度。</p>",
     ),
     renderNarrativeCard(`聚焦度评估：${focus.title}`, `<p>${escapeHtml(focus.body)}</p>`),
   ];
+  els.coverageNarrative.innerHTML = summaryCards.join("");
+
+  const matchCards = [];
 
   if (!hasCompleteFy26Scores()) {
     const compared = getComparedFactories();
@@ -875,13 +687,13 @@ function renderNarrative() {
     const prompt = !compared.length
       ? "请先新增工厂、完整录入FY26 EWB7 23题得分，并勾选参与检验的工厂，以获得匹配检验结果。"
       : `请先完整输入${incompleteNames.length ? `工厂“${incompleteNames.join("、")}”的` : "所选工厂的"}FY26 EWB7 23题得分，以获得匹配检验结果。`;
-    cards.push(
+    matchCards.push(
       renderNarrativeCard(
         "匹配检验",
         `<p>${escapeHtml(prompt)}聚焦度评估可独立于FY26得分展示。</p>`,
       ),
     );
-    els.coverageNarrative.innerHTML = cards.join("");
+    els.matchNarrative.innerHTML = renderMatchSection(matchCards);
     return;
   }
 
@@ -890,7 +702,7 @@ function renderNarrative() {
   const match = getCrossMatch(weakness.weakItems, associations);
   const conclusions = getDirectionConclusions(selected, associations, weakness.weakItems);
 
-  cards.push(
+  matchCards.push(
     renderNarrativeCard(
       "第一步：FY26弱项清单",
       `<p>${escapeHtml(getComparisonDescription())}</p><p>${escapeHtml(weakness.note)}</p>${renderScoreList(weakness.items)}`,
@@ -903,136 +715,166 @@ function renderNarrative() {
     renderNarrativeCard("第四步：匹配结论", renderConclusionList(conclusions)),
   );
 
-  els.coverageNarrative.innerHTML = cards.join("");
+  els.matchNarrative.innerHTML = renderMatchSection(matchCards);
 }
 
-function renderCareMap() {
-  const selected = getSelectedQuestions();
-  const visible = selected.length > 0;
-  els.careMap.hidden = !visible;
-  if (!visible) {
-    els.careMap.innerHTML = "";
-    state.activeCareSide = "";
-    return;
-  }
-
-  const activeSide = careSides.find((side) => side.key === state.activeCareSide);
-  els.careMap.innerHTML = `
-    <div class="care-map-heading">
-      <p>Worker Care Map</p>
-      <h2>你正在从这些角度关注员工</h2>
+function renderMatchSection(cards) {
+  return `
+    <div class="match-heading">
+      <p>Input B · FY26 EWB7</p>
+      <h2>匹配检验</h2>
     </div>
-    <div class="care-map-canvas">
-      <div class="care-orbit care-orbit-inner" aria-hidden="true"></div>
-      <div class="care-orbit care-orbit-outer" aria-hidden="true"></div>
-      <div class="worker-anchor" aria-label="蓝领员工插画">
-        ${renderWorkerIllustration()}
-        <span>一位真实的员工</span>
-      </div>
-      ${careSides.map(renderCareBubble).join("")}
-    </div>
-    <div class="care-map-detail-wrap">
-      ${activeSide ? renderCareDetail(activeSide) : renderCareDetailEmpty()}
-    </div>
+    <div class="match-grid">${cards.join("")}</div>
   `;
+}
 
-  els.careMap.querySelectorAll("[data-care-side]").forEach((button) => {
+function renderMeasurementMap() {
+  const selected = getSelectedQuestions();
+  const selectionKey = selected.map((item) => item["题目编号"]).sort().join("|");
+  const entering = selectionKey && selectionKey !== state.mapSelectionKey ? " is-entering" : "";
+  els.measurementMap.hidden = false;
+  els.measurementMap.innerHTML = `
+    <div class="measurement-heading">
+      <p>Complete Measurement Map</p>
+      <h2>加入这 ${selected.length} 道题之后，你的调查模型现在长这样</h2>
+      <span>EWB7 原有 23 题 + 你新加的 ${selected.length} 题，合并呈现</span>
+    </div>
+    <div class="measurement-pyramid${entering}">
+      ${levelOrder.map((level) => renderMeasurementLevel(level, selected)).join("")}
+      ${renderMeasurementFoundation(selected)}
+    </div>
+    <div class="measurement-other">
+      <span>独立沟通类指标</span>
+      ${renderMeasurementChip(measurementQuestions.find((item) => item.qid === "Q1"), "ewb")}
+      <p>Q1（EWB结果沟通）独立于金字塔结构之外。</p>
+    </div>
+    <p class="measurement-legend">灰色标签 = EWB7原有测量&nbsp;&nbsp;·&nbsp;&nbsp;彩色标签 = 你新加的测量&nbsp;&nbsp;·&nbsp;&nbsp;虚线框 = 此层级暂无定制题</p>
+  `;
+  state.mapSelectionKey = selectionKey;
+
+  els.measurementMap.querySelectorAll("[data-map-chip]").forEach((button) => {
     button.addEventListener("click", () => {
-      state.activeCareSide = button.dataset.careSide;
-      renderCareMap();
+      state.activeMapChip = state.activeMapChip === button.dataset.mapChip ? "" : button.dataset.mapChip;
+      renderMeasurementMap();
     });
   });
+  attachDropHandlers(els.measurementMap);
 }
 
-function renderCareBubble(side) {
-  const active = side.key === state.activeCareSide ? " is-active" : "";
-  const badge = side.badgeEwb && side.badgeNew
-    ? `EWB7 已测 +${side.badgeNew} 新增`
-    : side.badgeEwb
-      ? `${side.badgeEwb} 道 EWB7 已测`
-      : `${side.badgeNew} 新增测量`;
+function renderMeasurementLevel(level, selected) {
+  const meta = measurementLevelMeta[level];
+  const ewbItems = measurementQuestions.filter((item) => item.level === level);
+  const customItems = selected.filter((item) => item["层级"] === level);
   return `
-    <button
-      class="care-bubble care-bubble-${escapeAttr(side.key)}${active}"
-      type="button"
-      data-care-side="${escapeAttr(side.key)}"
-      aria-pressed="${side.key === state.activeCareSide}"
-      style="--side-color:${escapeAttr(side.color)};--side-bg:${escapeAttr(side.bg)}"
-    >
-      <strong><span class="care-name-dot"></span>${escapeHtml(side.name)}</strong>
-      <span class="care-preview-list">
-        ${side.preview
-          .map((item) => `<span><i class="${item.type === "custom" ? "is-custom" : ""}"></i>${escapeHtml(item.text)}</span>`)
-          .join("")}
-      </span>
-      <small>${escapeHtml(badge)}</small>
-    </button>
-  `;
-}
-
-function renderCareDetail(side) {
-  return `
-    <article class="care-detail" style="--side-color:${escapeAttr(side.color)};--side-bg:${escapeAttr(side.bg)}">
+    <section class="measurement-level measurement-level-${level.toLowerCase()}" data-drop-level="${escapeAttr(level)}" style="--map-bg:${meta.bg};--map-fg:${meta.fg};--map-chip:${meta.chip}">
       <header>
-        <span class="care-detail-icon" aria-hidden="true">${side.icon}</span>
         <div>
-          <h3>${escapeHtml(side.name)}</h3>
-          <p>${escapeHtml(side.tier)}</p>
+          <h3>${escapeHtml(meta.name)}</h3>
+          <p>${escapeHtml(meta.desc)}</p>
         </div>
+        <strong>${ewbItems.length + customItems.length} 题</strong>
       </header>
-      <div class="care-detail-items">
-        ${side.items
-          .map(
-            (item) => `
-              <div class="care-detail-row">
-                <span class="care-item-dot" style="background:${escapeAttr(item.dot)}"></span>
-                <strong>${escapeHtml(item.qid)}</strong>
-                <p>${escapeHtml(item.text)}</p>
-                <em class="${item.tag === "新增" ? "is-new" : ""}">${escapeHtml(item.tag)}</em>
-              </div>
-            `,
-          )
-          .join("")}
+      <div class="measurement-columns">
+        <div class="measurement-ewb">
+          <small>EWB7 已测</small>
+          <div class="measurement-chips">${ewbItems.map((item) => renderMeasurementChip(item, "ewb")).join("")}</div>
+        </div>
+        <div class="measurement-custom">
+          <small>新增定制题</small>
+          ${customItems.length ? renderCustomDirectionGroups(customItems) : `<div class="measurement-empty">此层级暂无定制题</div>`}
+        </div>
       </div>
-      <div class="care-why">
-        <strong>为什么测这个</strong>
-        <p>${escapeHtml(side.why)}</p>
-      </div>
-    </article>
+    </section>
   `;
 }
 
-function renderCareDetailEmpty() {
+function renderMeasurementFoundation(selected) {
+  const meta = measurementLevelMeta.F;
+  const columns = [
+    { level: "F-HS", name: "健康与安全" },
+    { level: "F-GR", name: "公平与申诉" },
+    { level: "F-PAY", name: "薪酬水平" },
+  ];
   return `
-    <div class="care-detail-empty">
-      <span aria-hidden="true">↟</span>
-      <p>点击上方任意一个关注点，查看具体测量内容与设计意图</p>
+    <section class="measurement-foundation" style="--map-bg:${meta.bg};--map-fg:${meta.fg};--map-chip:${meta.chip}">
+      <header>
+        <div>
+          <h3>${escapeHtml(meta.name)}</h3>
+          <p>${escapeHtml(meta.desc)}</p>
+        </div>
+        <strong>${measurementQuestions.filter((item) => item.level.startsWith("F-")).length + selected.filter((item) => item["层级"].startsWith("F-")).length} 题</strong>
+      </header>
+      <div class="foundation-map-grid">
+        ${columns
+          .map(({ level, name }) => {
+            const ewbItems = measurementQuestions.filter((item) => item.level === level);
+            const customItems = selected.filter((item) => item["层级"] === level);
+            return `
+              <div class="foundation-map-column" data-drop-level="${escapeAttr(level)}">
+                <h4>${escapeHtml(name)}</h4>
+                <div class="measurement-chips">${ewbItems.map((item) => renderMeasurementChip(item, "ewb")).join("")}</div>
+                ${customItems.length ? `<div class="foundation-custom">${customItems.map((item) => renderMeasurementChip(item, "custom")).join("")}</div>` : ""}
+              </div>
+            `;
+          })
+          .join("")}
+      </div>
+    </section>
+  `;
+}
+
+function renderCustomDirectionGroups(items) {
+  const grouped = groupBy(items, (item) => item["方向名称"]);
+  return `
+    <div class="measurement-direction-groups">
+      ${Array.from(grouped.entries())
+        .map(
+          ([direction, questions]) => `
+            <div class="measurement-direction">
+              <span>${escapeHtml(direction)}</span>
+              <div class="measurement-chips">${questions.map((item) => renderMeasurementChip(item, "custom")).join("")}</div>
+            </div>
+          `,
+        )
+        .join("")}
     </div>
   `;
 }
 
-function renderWorkerIllustration() {
+function renderMeasurementChip(item, type) {
+  if (!item) return "";
+  const custom = type === "custom";
+  const qid = custom ? item["题目编号"] : item.qid;
+  const intent = custom ? truncateIntent(item["问题意图"] || "") : item.intent;
+  const key = `${type}:${qid}`;
+  const active = state.activeMapChip === key;
   return `
-    <svg class="worker-illustration" viewBox="0 0 104 164" role="img" aria-label="佩戴头盔和安全背心的工厂员工">
-      <g fill="none" stroke="#24364B" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-        <path fill="#F4D2B8" d="M36 41c0-12 7-21 16-21s16 9 16 21v9c0 11-7 19-16 19s-16-8-16-19z"/>
-        <path fill="#24364B" d="M36 43c2-12 8-18 17-18 8 0 13 5 15 14-6-1-10-4-13-8-4 6-10 10-19 12z"/>
-        <path fill="#F4F0E5" d="M31 31c1-15 9-24 21-24s20 9 21 24z"/>
-        <path fill="#D77A32" d="M28 31h48v8H28z"/>
-        <path d="M43 48h.1M61 48h.1"/>
-        <path d="M47 58c3 2 7 2 10 0"/>
-        <path fill="#F4D2B8" d="M44 67h16v13H44z"/>
-        <path fill="#24364B" d="M30 80c5-5 12-8 22-8s17 3 22 8l-4 50H34z"/>
-        <path fill="#D77A32" d="M38 76l14 15 14-15 10 8-8 46H36l-8-46z"/>
-        <path fill="#F4F0E5" d="M47 84h10v46H47z"/>
-        <path fill="#F4D2B8" d="M27 84c-5 8-8 21-8 34l10 2 7-34zM77 84c5 8 8 21 8 34l-10 2-7-34z"/>
-        <path fill="#F4F0E5" d="M17 116h14v12H17zM73 116h14v12H73z"/>
-        <path fill="#24364B" d="M37 130h13v28H33zM54 130h13l4 28H54z"/>
-        <path fill="#D77A32" d="M30 157h21v5H27zM53 157h21l3 5H53z"/>
-        <path stroke="#F4F0E5" d="M39 99h26M38 111h28"/>
-      </g>
-    </svg>
+    <div class="map-chip-wrap${active ? " is-open" : ""}">
+      <button class="map-chip ${custom ? "map-chip-custom" : "map-chip-ewb"}" type="button" data-map-chip="${escapeAttr(key)}" aria-expanded="${active}">
+        ${custom ? `<i>✦</i>` : ""}<strong>${escapeHtml(qid)}</strong><span>${escapeHtml(intent)}</span>
+      </button>
+      ${active ? renderMeasurementTooltip(item, type) : ""}
+    </div>
   `;
+}
+
+function renderMeasurementTooltip(item, type) {
+  const custom = type === "custom";
+  const qid = custom ? item["题目编号"] : item.qid;
+  const text = custom ? item["题目内容"] : state.data.ewb7QuestionMap[qid]?.["题目"] || "暂无题目原文";
+  return `
+    <div class="map-tooltip" role="status">
+      <strong>${escapeHtml(qid)}${custom ? ` · ${escapeHtml(item["方向名称"])}方向` : ""}</strong>
+      <p>${escapeHtml(text)}</p>
+      ${custom && item["低分行动建议"] ? `<small><b>低分行动建议：</b>${escapeHtml(item["低分行动建议"])}</small>` : ""}
+      <em>${custom ? "新增定制" : "EWB7 原题"}</em>
+    </div>
+  `;
+}
+
+function truncateIntent(value) {
+  const characters = Array.from(String(value || ""));
+  return characters.length > 12 ? `${characters.slice(0, 12).join("")}…` : characters.join("");
 }
 
 function renderNarrativeCard(title, bodyHtml) {
@@ -1433,35 +1275,11 @@ function getQuestion(id) {
   return state.data.customQuestions.find((question) => question["题目编号"] === id);
 }
 
-function getLevelDirections(level) {
-  const names = state.data.directions
-    .filter((direction) => direction["所属层级"] === level)
-    .map((direction) => {
-      const count = Number(direction["题目数量"]);
-      const suffix = count === 0 ? "（待设计）" : "";
-      return `${direction["方向名称"]}${suffix}`;
-    });
-  return names;
-}
-
 function getLevelLabel(level, item = {}) {
   if (level === "F-HS") return "F-HS 健康与安全";
   if (level === "F-GR") return "F-GR 公平与申诉";
   if (level === "F-PAY") return "F-PAY 薪酬水平";
   return `${level} ${levelNames[level] || ""}`.trim();
-}
-
-function getEwbMeasuredTags(level) {
-  const map = {
-    "F-HS": ["Q7", "Q8", "Q9", "Q11"],
-    "F-GR": ["Q16", "Q17", "Q18", "Q19"],
-    "F-PAY": ["Q21", "Q22", "Q23"],
-    L1: ["Q6", "Q15"],
-    L2: ["Q4", "Q5", "Q13"],
-    L3: ["Q10", "Q12", "Q14", "Q20"],
-    L4: ["Q2", "Q3"],
-  };
-  return (map[level] || []).map((qid) => `${qid} ${state.data.ewb7QuestionMap[qid]?.["问题意图"] || ""}`.trim());
 }
 
 function groupByDirection(questions) {

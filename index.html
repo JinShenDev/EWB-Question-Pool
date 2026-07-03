@@ -23,7 +23,7 @@
         </div>
         <div>
           <strong>最多 5</strong>
-          <span>建议选题上限</span>
+          <span>选入题目上限</span>
         </div>
       </div>
     </header>
@@ -69,22 +69,19 @@
 
         <section id="pyramidView" class="view" aria-label="金字塔动态视图">
           <div class="pyramid-layout">
-            <section class="pyramid-stage" aria-label="EWB 金字塔">
-              <div class="foundation-band" id="foundationBand"></div>
-              <div id="pyramidLevels" class="pyramid-levels"></div>
-            </section>
+            <section id="measurementMap" class="measurement-map measurement-map-stage" aria-label="完整测量地图"></section>
             <aside class="selection-desk" aria-label="拖拽选题区">
               <div class="section-heading">
                 <h2>输入A：喜欢并选定的题目</h2>
                 <button id="clearSelection" class="secondary-button" type="button">清空</button>
               </div>
-              <p class="desk-note">这里只显示已点亮 ❤️ 的题目，最多 5 道；可点击或拖入金字塔。</p>
+              <p class="desk-note">这里列出所有已点亮 ❤️ 的题目；最多选择 5 道加入测量地图。</p>
               <div id="questionTray" class="question-tray"></div>
               <div id="factorySelector" class="factory-selector"></div>
               <div id="coverageNarrative" class="coverage-narrative"></div>
             </aside>
           </div>
-          <section id="careMap" class="care-map-section" aria-label="蓝领员工关爱地图" hidden></section>
+          <section id="matchNarrative" class="match-narrative" aria-label="匹配检验"></section>
         </section>
       </section>
     </main>
